@@ -50,6 +50,17 @@ down, so these motors lie a quarter turn over: round side up, encoder tab pointi
 under the frame at axle height. Everything above the motors sits 1 mm higher, so all
 parts are exported again with "_encoder" in the name.
 
+LAYOUT = "rear_axle" puts the wheels at the back of the board: the board (and battery)
+43.5 mm further forward, its rear screws ahead of the motor straps instead of behind
+them; the IR array and caster move with it (eyes 193.5 ahead of the axle). Frame only ("_rear_axle"); use it with
+MOTOR = "encoder" and the encoder straps.
+
+LAYOUT = "racer" is the race build: 56 x 30 x 17 LiPo on the parts at X 26, motors 20 mm
+behind the board's old balanced spot (so the board sits where the current layout has it)
+for ~35 deg ramps, IR eyes 213.5 ahead of the axle on a long boom with the caster right
+behind the array, current hypercar body, stiff motor bay (CRADLE). All parts export with
+"_racer".
+
 The earlier tub, deck, wing, sliding boom and 2.5:1 gear drive are kept in
 archive/gear_drive/.
 
@@ -90,6 +101,9 @@ MOTOR = globals().get("MOTOR", "plain")
 # the wheels and the IR array, right behind it (adds "_mid_caster"; only the frame changes,
 # so it swaps in under the same body and parts).
 CASTER_POS = globals().get("CASTER_POS", "front")
+# Racer layout only: shorten the front (IR boom and caster) by this many mm (user,
+# 2026-11-25: a 35 mm shorter version). Non-zero adds "_short" to the exports.
+FRONT_CUT = globals().get("FRONT_CUT", 0.0)
 
 # --- Wheels and N20 motors: the original wheels press straight onto the shafts ---
 WHEEL_D = 33.3
@@ -214,8 +228,46 @@ if LAYOUT == "balanced":
     # middle: as close behind the IR array as the plate allows (1 mm short of the IR PCB),
     # so the eyes dip least at the foot of a ramp
     CASTER_X_BEHIND = 128.0
+# --- LAYOUT "rear_axle" (user, 2026-11-24): the current layout with the wheels at the
+# back of the board instead of 22 mm in from it. The board's rear screws come up from
+# under the frame, right where the gearbox and strap tabs are, so they can only sit
+# behind the straps (current, X -21.75) or ahead of them: the mirror spot, X +21.75.
+# The board, battery, IR array and caster all move 43.5 mm forward, so the robot is the
+# old one with the wheels slid back: IR eyes 193.5 ahead of the axle (user: 150 is "not
+# long enough for sharp 90s" at race speed), caster 165.5, which also takes weight off
+# the caster. Frame only (the straps are the plain/encoder ones; the body would need its
+# wheel arches moved, not built). Exports end in "_rear_axle".
+elif LAYOUT == "rear_axle":
+    BOARD_SHIFT = -2.0 * BOARD_HOLE_REAR_X   # 43.5
+    BOARD_HOLE_REAR_X += BOARD_SHIFT         # +21.75
+    BATT_X += BOARD_SHIFT                    # battery stays where it was on the board
+    LOOKAHEAD += BOARD_SHIFT                 # 193.5
+    CASTER_X_BEHIND += BOARD_SHIFT           # 165.5
+# --- LAYOUT "racer" (user, 2026-11-24: "like a real competitive line racer", traction
+# first, track has ramps, hypercar body kept, 120 x 80 board kept as built): the
+# 56 x 30 x 17 LiPo (~60 g) strapped on the parts right over the axle, so nearly all of
+# it lands on the drive wheels; board 20 mm back as in "balanced" (tail still clears
+# STEEPEST_RAMP + 5); a long light boom with the IR eyes 193.5 ahead of the axle and the
+# caster right behind the IR array, far forward so it carries little. No low battery
+# tray: with ramps it would scrape (a tray between the motors on the axle would be
+# ~4 mm off the track). Uses the balanced hypercar body. Exports end in "_racer".
+# Motors 20 mm further back (user, 2026-11-24: to climb ~35 deg ramps): everything else
+# moves 20 forward relative to the axle. The centre of mass goes further ahead of the
+# wheels, so the robot tips back on a steeper slope; the board is back at the current
+# layout's spot, so the current-layout hypercar body fits.
+elif LAYOUT == "racer":
+    MOTOR_BACK = 20.0
+    BOARD_SHIFT = 20.0 - MOTOR_BACK
+    BOARD_HOLE_REAR_X -= BOARD_SHIFT     # -21.75, as current
+    BATT_L, BATT_W, BATT_H = 56.0, 30.0, 17.0
+    BATT_MASS = 60.0                     # user's estimate: WEIGH IT
+    BATT_X = MOTOR_BACK + 6.0            # 26: the current body's cockpit clears it here (at 20 it clips the rear slope)
+    BATT_SEAT = TALLEST                  # on top of the board's parts, as built
+    LOOKAHEAD = 193.5 + MOTOR_BACK - FRONT_CUT   # 213.5 (178.5 with FRONT_CUT 35)
+    CASTER_IN_FRONT = False
+    CASTER_X_BEHIND = LOOKAHEAD - SENSOR_EYES_BACK - 1.0 - CASTER_PLATE_L / 2   # 171.5
 elif LAYOUT != "current":
-    raise ValueError("LAYOUT must be 'current' or 'balanced'")
+    raise ValueError("LAYOUT must be 'current', 'balanced', 'rear_axle' or 'racer'")
 # --- MOTOR "encoder": tab up would hit the perfboard, tab down the track. So the motors
 # are turned a quarter turn about their shafts: round side up against the frame (12 mm
 # tall instead of 10), flats front and back, encoder tab pointing back under the frame
@@ -224,11 +276,11 @@ elif LAYOUT != "current":
 if MOTOR not in ("plain", "encoder"):
     raise ValueError("MOTOR must be 'plain' or 'encoder'")
 MOTOR_X, MOTOR_Z = (MOTOR_H, MOTOR_W) if MOTOR == "encoder" else (MOTOR_W, MOTOR_H)  # along X, tall
-if LAYOUT == "balanced" or MOTOR == "encoder":
-    # IR mounting holes 35.4 mm apart, centre to centre (user, 2026-11-23). The header gap
+if LAYOUT != "current" or MOTOR == "encoder":
+    # IR mounting holes 35.5 mm apart, centre to centre (user, 2026-11-24; was 35.4). The header gap
     # between the arm's fingers narrows if needed to keep 1 mm of finger inside each hole;
     # the plug has to fit between the brass standoffs on the IR board anyway.
-    SENSOR_HOLE_DY = 35.4
+    SENSOR_HOLE_DY = 35.5
     HEADER_W = min(HEADER_W, SENSOR_HOLE_DY - M3 - 2.0 - 1.8)
 
 # --- Derived ----------------------------------------------------------------
@@ -271,8 +323,26 @@ SUFFIX = ("_balanced" if LAYOUT == "balanced" else "") + ("_encoder" if MOTOR ==
 MID_CASTER = LAYOUT == "balanced" and not CASTER_IN_FRONT
 if MID_CASTER:
     SUFFIX += "_mid_caster"
+if LAYOUT in ("rear_axle", "racer"):
+    SUFFIX += "_" + LAYOUT
+if LAYOUT == "racer" and FRONT_CUT:
+    SUFFIX += "_short"
+FRAME_ONLY = MID_CASTER or LAYOUT == "rear_axle"   # export only the frame
 ENC_FRONT = Y_GEARBOX - GEARBOX_L - CAN_L  # |Y| of the can end, where the encoder board starts
 ENC_REAR = ENC_FRONT - ENC_L               # |Y| of the connector's back
+# Stiff motor bay (racer; user, 2026-11-24: the flat 2 mm plate over the motors bends
+# under the load above them). A cradle wall runs along each flat of each motor, the
+# full motor height, joined across the middle into a box beam over the axle (the strip
+# widens to meet the walls). The rear wall is broken where the encoder tab passes, and
+# both stop short of the straps. Ribs under each motor rail carry the board's rear
+# corners, tapered so the tail scrape angle is kept; the keel runs back to the cradle.
+CRADLE = LAYOUT == "racer"
+CRADLE_T = 1.2           # cradle wall
+RIB_T = 1.2              # rail rib
+CRADLE_X = (MOTOR_X / 2 + MOTOR_FIT, MOTOR_X / 2 + MOTOR_FIT + CRADLE_T)  # |X| of the wall faces
+CRADLE_Y = STRAP_Y - STRAP_W / 2 - 0.5     # walls stop here, short of the strap
+if CRADLE:
+    STRIP_W = 2 * CRADLE_X[1]
 # encoder board along X (from the far flat to the tab end) and its Z range
 ENC_X = tuple(sorted((-ENC_TAB_X * MOTOR_X / 2, ENC_TAB_X * (MOTOR_X / 2 + ENC_TAB))))
 ENC_Z = (AXLE_Z - ENC_W / 2, AXLE_Z + ENC_W / 2)
@@ -566,7 +636,8 @@ def build_frame(root):
     sk = sketch_at(comp, Z_FB, "outline")
     for sy in (-1, 1):
         y0, y1 = sorted((sy * (yh - r), sy * HALF_W))
-        rounded_rect(sk, BOARD_HOLE_REAR_X - r, y0, STRAP_TAB_X, y1, FRAME_R)
+        rounded_rect(sk, min(BOARD_HOLE_REAR_X - r, -STRAP_TAB_X), y0,
+                     max(STRAP_TAB_X, BOARD_HOLE_REAR_X + r), y1, FRAME_R)
         y0, y1 = sorted((sy * FINGER_Y[0], sy * FINGER_Y[1]))
         rounded_rect(sk, xa + 2.0, y0, x_finger, y1, FRAME_R)
     rounded_rect(sk, -STRIP_W / 2, -HALF_W + 9.0, STRIP_W / 2, HALF_W - 9.0, FRAME_R)
@@ -592,8 +663,12 @@ def build_frame(root):
                 CASTER_X + CASTER_BAR_L / 2, CASTER_BAR_HW, Z_FB, FRAME_R, JOIN, "caster pad")
     # The arm carries the board's front corners onto the caster: same depth as the
     # caster pad under the spine, from the front pads to the IR bar.
-    rounded_box(comp, xf, -SPINE_W / 2, Z_FB - CASTER_PAD, xa + 2.0, SPINE_W / 2, Z_FB, FRAME_R,
-                JOIN, "keel")
+    xk = CRADLE_X[1] - 0.5 if CRADLE else xf   # the stiff build runs the keel back to the cradle
+    if xk < xa + 2.0 - 1.0:  # rear_axle: the front pads sit on the IR bar, no keel between
+        rounded_box(comp, xk, -SPINE_W / 2, Z_FB - CASTER_PAD, xa + 2.0, SPINE_W / 2, Z_FB, FRAME_R,
+                    JOIN, "keel")
+    if CRADLE:
+        build_motor_bay(comp)
     if CASTER_IN_FRONT:  # the fingers carry the caster: ribs under them, as deep as the keel
         for sy in (-1, 1):
             y0, y1 = sorted((sy * FINGER_Y[0], sy * FINGER_Y[1]))
@@ -635,6 +710,35 @@ def build_frame(root):
         box(comp, CASTER_X - w / 2, -y, Z_FT - CASTER_CHANNEL, CASTER_X + w / 2, y, Z_FT + 1.0,
             CUT, "caster head channel")
     return comp
+
+
+def build_motor_bay(comp):
+    """Cradle walls along the motors' flats (a box beam over the axle) and tapered ribs
+    under the motor rails out to the board's rear corners. See CRADLE."""
+    x0, x1 = CRADLE_X
+    zb = Z_FB - MOTOR_Z                          # motor underside
+    box(comp, x0, -CRADLE_Y, zb, x1, CRADLE_Y, Z_FB, JOIN, "cradle front wall")
+    if MOTOR == "encoder":   # gap where each encoder tab passes behind its motor
+        spans = [(-(ENC_REAR - 0.5), ENC_REAR - 0.5)] + [
+            tuple(sorted((sy * (ENC_FRONT + 0.5), sy * CRADLE_Y))) for sy in (-1, 1)]
+    else:
+        spans = [(-CRADLE_Y, CRADLE_Y)]
+    for ya, yb in spans:
+        box(comp, -x1, ya, zb, -x0, yb, Z_FB, JOIN, "cradle rear wall")
+    # Rail ribs: full motor depth at the cradle, rising to the tail so the frame never
+    # sits below the tail scrape line (STEEPEST_RAMP + 5.5 deg about the wheels' contact).
+    xr = BOARD_HOLE_REAR_X - PAD_D / 2 + 1.0
+    zr = max(Z_FB - 0.8, abs(xr) * math.tan(math.radians(STEEPEST_RAMP + 5.5)))
+    if zr >= Z_FB - 0.5:
+        return
+    z_at = lambda x: zb + (zr - zb) * (x + x1) / (xr + x1)
+    x_strap = -(STRAP_TAB_X + 0.5)               # the inner rib stops short of the strap tab
+    yh = BOARD_HOLE_DY / 2 - PAD_D / 2           # inner edge of the motor rail
+    for sy in (-1, 1):
+        for (ya, yb), xs in (((yh, yh + RIB_T), x_strap), ((HALF_W - RIB_T, HALF_W), -x1)):
+            sk = side_polygon(comp, "y", sy * (ya + yb) / 2,
+                              [(xr, Z_FB), (xs, Z_FB), (xs, z_at(xs)), (xr, zr)], "rail rib")
+            extrude_symmetric(comp, profile(sk), RIB_T, JOIN)
 
 
 def build_straps(root):
@@ -966,7 +1070,7 @@ WINDSCREEN_Z = (59.5, 90.0)
 HYPER_FIN = ((-6.0, 60.0), (-4.0, 75.5), (-16.0, HYPER_WING_Z - 0.1), (-31.0, HYPER_WING_Z - 0.1),
              (-31.0, 54.0), (-6.0, 54.0))
 
-if LAYOUT == "balanced":
+if LAYOUT == "balanced" or (LAYOUT == "racer" and MOTOR_BACK < 20.0):
     # Battery 26 mm back (X 26 -> 0): the cockpit, its windows, the fin and the rear wing
     # move back with it. The tail section follows the board back; the haunches stay over
     # the wheels. Heights unchanged (the look stays; the battery just sits lower inside).
@@ -979,6 +1083,63 @@ if LAYOUT == "balanced":
     WING_X = -44.0                       # struts on the tail, behind the cockpit
     HYPER_FIN = ((-6.0 + CP, 60.0), (-4.0 + CP, 75.5), (-16.0 + CP, HYPER_WING_Z - 0.1),
                  (TAIL_X, HYPER_WING_Z - 0.1), (TAIL_X, 54.0), (-6.0 + CP, 54.0))
+# Splitter under the nose (front wing part), plan outline (x, y)
+SPLITTER = ((149.0, -40.0), (153.0, -46.0), (168.0, -46.0), (171.0, -40.0), (171.0, 40.0),
+            (168.0, 46.0), (153.0, 46.0), (149.0, 40.0))
+if LAYOUT == "racer":
+    # User, 2026-11-24: nose out to the front end, cockpit (battery compartment) a bit
+    # forward, longer fin like an LMP hypercar. The nose sections stretch from the waist
+    # to the IR array's front edge, staying ~10 mm above the frame over the IR header and
+    # plug (x ~209); body length stays under a 256 mm bed. Headlights, louvres, splitter
+    # and its pins move with the nose. The cockpit, windows and battery go 10 mm forward.
+    # The fin starts on the cockpit roof and runs back to the rear wing.
+    CP = 10.0
+    # User, 2026-11-24: the full-length nose (to the IR PCB front edge, x 222) looked too
+    # long. SHORT_NOSE ends the shell at x 176 with the original nose shape (moved 13 mm
+    # forward); the caster, IR array and its plug stay bare in front, like a sensor bar.
+    SHORT_NOSE = True
+    # With FRONT_CUT the IR header comes back to x ~174, so the nose ends 12 mm earlier,
+    # just short of it (the IR board still sticks out ~23 mm instead of ~46).
+    NOSE_SHIFT = -12.0 if FRONT_CUT else 0.0
+    if SHORT_NOSE:
+        NOSE_X = 176.0 + NOSE_SHIFT
+        HYPER_BODY = HYPER_BODY[:6] + (
+            (130.0, 49.0, 37.0, 51.0, 46.0),     # front fenders above a lower bonnet
+            (155.0 + 0.6 * NOSE_SHIFT, 47.0, 35.0, 43.0, 37.0),
+            (NOSE_X, 42.0, 31.0, 30.5, 28.5),
+        )
+    else:
+        NOSE_X = LOOKAHEAD - SENSOR_EYES_BACK + SENSOR_W   # 222: IR PCB front edge
+        HYPER_BODY = HYPER_BODY[:6] + (
+            (130.0, 49.0, 37.0, 51.0, 46.0),     # front fenders above a lower bonnet
+            (172.0, 47.0, 35.0, 43.0, 39.0),
+            (NOSE_X - 17.0, 44.0, 32.5, 39.0, 38.0),   # over the IR header and plug
+            (NOSE_X, 40.0, 29.0, 31.0, 30.0),
+        )
+    # The longer body looked thin (user): every section 12 % wider (cosmetic only; the
+    # wheel arches stay cut over the wheels). Body ~118 mm across instead of ~105.
+    WIDEN = 1.12
+    HYPER_BODY = tuple((x, w * WIDEN, yf * WIDEN, hf, hc) for x, w, yf, hf, hc in HYPER_BODY)
+    HYPER_CANOPY = tuple((x + CP, w, t) for x, w, t in HYPER_CANOPY)
+    SIDE_WINDOW = tuple((x + CP, z) for x, z in SIDE_WINDOW)
+    WINDSCREEN = tuple((x + CP, y) for x, y in WINDSCREEN)
+    BATT_X += CP
+    # from inside the cockpit (buried), up along the roof spine to the wing, then down
+    # into the tail
+    HYPER_FIN = ((60.0, 54.0), (60.0, 76.5), (-16.0, HYPER_WING_Z - 0.1),
+                 (-31.0, HYPER_WING_Z - 0.1), (-31.0, 54.0))
+    LOUVRE_X = (126.0, 132.0, 138.0)
+    if SHORT_NOSE:
+        # headlights, wing pins and splitter where they sat on the original nose, +13 mm
+        HEADLIGHT_FACE_X = NOSE_X - 9.0
+        NOSE_BOSS_X = NOSE_X - 12.0
+        SPLITTER = tuple((x + 13.0 + NOSE_SHIFT, y * 1.1) for x, y in SPLITTER)
+    else:
+        HEADLIGHT_FACE_X = NOSE_X - 17.0     # where the fender is as tall as at the old spot
+        NOSE_BOSS_X = NOSE_X - 6.0           # ahead of the IR plug
+        SPLITTER = ((NOSE_X - 9.0, -43.0), (NOSE_X - 5.0, -47.0), (NOSE_X + 6.0, -47.0),
+                    (NOSE_X + 9.0, -41.0), (NOSE_X + 9.0, 41.0), (NOSE_X + 6.0, 47.0),
+                    (NOSE_X - 5.0, 47.0), (NOSE_X - 9.0, 43.0))
 if MOTOR == "encoder":
     # The board and battery sit higher by the motors' extra height: so do the cockpit and
     # its windows (the battery would touch the cockpit roof). Fin and rear wing stay.
@@ -1150,8 +1311,7 @@ def build_body_hypercar(root):
     fw = new_component(root, "Front wing")
     z0 = zb - 1.2
     sk = sketch_at(fw, z0, "splitter")
-    polygon(sk, [(149.0, -40.0), (153.0, -46.0), (168.0, -46.0), (171.0, -40.0), (171.0, 40.0),
-                 (168.0, 46.0), (153.0, 46.0), (149.0, 40.0)])
+    polygon(sk, list(SPLITTER))
     extrude(fw, profile(sk), 1.2, NEW)
     cylinders(fw, [(NOSE_BOSS_X, sy * NOSE_BOSS_Y) for sy in (-1, 1)], WING_PIN_D, zb - 0.5, zb + 2.6,
               JOIN, "pins")
@@ -1312,6 +1472,8 @@ def check():
             raise ValueError("tail scrapes: move the board forward")
         if BATT_SEAT > 10.0 or not -5.0 <= BATT_X <= 5.0:
             raise ValueError("battery not low and over the axle")
+    if LAYOUT == "racer" and tail_scrape() < STEEPEST_RAMP + 5.0:
+        raise ValueError("tail scrapes: move the board forward")
 
 
 def tail_scrape():
@@ -1369,7 +1531,7 @@ def hill_limits():
 def summary():
     r = lambda v: round(v, 2)
     return {
-        "length_x": [r(BOARD_HOLE_REAR_X - PAD_D / 2),
+        "length_x": [r(min(BOARD_HOLE_REAR_X - PAD_D / 2, -STRAP_TAB_X)),
                      r(max(SENSOR_FRONT_X, CASTER_X + CASTER_PLATE_L / 2))],
         "ramp_deg_ir_touches_foot_top": hill_limits(),
         "width_over_wheels": r(2 * (WHEEL_Y + WHEEL_W / 2)),
@@ -1392,6 +1554,8 @@ def build_all():
     build_frame(root)
     build_straps(root)
     build_references(root)
+    if LAYOUT == "rear_axle":   # frame only: the body isn't laid out for this one
+        return summary()
     if BODY_STYLE == "hypercar":
         seat = build_body_hypercar(root)
         build_windows(root)
@@ -1412,7 +1576,7 @@ def export_stls(folder):
         comp = root.parentDesign.allComponents.itemByName(name)
         if not comp or comp.bRepBodies.count == 0:
             continue
-        if MID_CASTER and name != "Frame":   # the other parts are those of the front-caster set
+        if FRAME_ONLY and name != "Frame":   # the other parts come from another set
             continue
         path = os.path.join(folder, name.lower().replace(" ", "_")
                             + (VARIANT if name == "Frame" and not SUFFIX else "") + SUFFIX + ".stl")
