@@ -22,6 +22,7 @@
 
 void setup() {
     Serial.begin(115200);
+    neopixelWrite(PIN_RGB_LED, 0, 0, 0);  // RGB status LED off
     motorsBegin();  // brakes immediately so outputs are defined at boot
     encodersBegin();
     sensorsBegin();

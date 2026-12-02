@@ -105,6 +105,9 @@ constexpr uint8_t PIN_IR[IR_COUNT] = {9, 8, 7, 6, 5, 4, 2, 1};  // D8..D1, left 
 // The array's IR pin: HIGH = emitters on (its R6 pull-up keeps them on if
 // the pin isn't driven).
 constexpr uint8_t PIN_IR_LED = BOARD == Board::PcbChassis ? 10 : 11;
+// The board's RGB status LED (WS2812 on GPIO 48): switched off at boot.
+// The red power LED is wired to 3.3 V and cannot be switched by software.
+constexpr uint8_t PIN_RGB_LED = 48;
 
 // Wheel encoders (PcbChassis only): quadrature hall encoders on the N20
 // motors, read by the pulse counter hardware (encoders.h). Wiring as built by
